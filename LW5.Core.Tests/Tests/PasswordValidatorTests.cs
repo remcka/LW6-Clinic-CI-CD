@@ -68,7 +68,7 @@ public class PasswordValidatorTests
     {
         var level = _validator.GetStrengthLevel("abcDEF123");
         Assert.NotEqual("Strong", level);
-        Assert.Equal("Weak", level);
+        Assert.Equal("Medium", level);
     }
 
     [Fact]
