@@ -1,0 +1,38 @@
+name: CI/CD - build, test, deploy to Railway
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-test-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore LW5.sln
+
+      - name: Build
+        run: dotnet build LW5.sln --configuration Release --no-restore
+
+      # Інтеграційні тести (Mongo2Go) на ubuntu-раннерах не запускаються без
+      # додаткового налаштування, тому в конвеєрі виконуються лише unit-тести.
+      - name: Run tests
+        run: dotnet test LW5.sln --configuration Release --no-build --verbosity normal --filter "FullyQualifiedName!~LW4.Tests.Integration"
+
+      - name: Install Railway CLI
+        run: npm i -g @railway/cli
+
+      - name: Deploy to Railway
+        run: railway up --service ${{ secrets.RAILWAY_SERVICE_ID }} --ci
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
