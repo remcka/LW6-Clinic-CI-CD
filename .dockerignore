@@ -1,0 +1,9 @@
+# Не відправляти в Docker результати локальної збірки (bin/obj) та зайві проєкти
+**/bin/
+**/obj/
+.git/
+.github/
+LW4.Tests/
+LW5.Core/
+LW5.Core.Tests/
+*.md
