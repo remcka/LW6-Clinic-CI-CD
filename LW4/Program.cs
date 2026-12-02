@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using FluentValidation;
 using FluentValidation.AspNetCore;
 using LW4.Data;
+using LW4.Documents;
 using LW4.Mapping;
 using LW4.Middleware;
 using LW4.Models;
@@ -58,6 +59,13 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<DataSeeder>();
+
+// ---------- ЛР7: Factory Method — творці документів (stateless → Singleton) ----------
+builder.Services.AddSingleton<DocumentCreator, VisitSummaryCreator>();
+builder.Services.AddSingleton<DocumentCreator, PaymentReceiptCreator>();
+builder.Services.AddSingleton<DocumentCreator, AttendanceCertificateCreator>();
+builder.Services.AddSingleton<IDocumentCreatorResolver, DocumentCreatorResolver>();
+builder.Services.AddScoped<IDocumentService, DocumentService>();
 
 // ---------- AutoMapper ----------
 builder.Services.AddAutoMapper(typeof(MappingProfile));
