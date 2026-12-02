@@ -5,6 +5,7 @@ using FluentValidation;
 using FluentValidation.AspNetCore;
 using LW4.Data;
 using LW4.Documents;
+using LW4.Scheduling;
 using LW4.Mapping;
 using LW4.Middleware;
 using LW4.Models;
@@ -66,6 +67,10 @@ builder.Services.AddSingleton<DocumentCreator, PaymentReceiptCreator>();
 builder.Services.AddSingleton<DocumentCreator, AttendanceCertificateCreator>();
 builder.Services.AddSingleton<IDocumentCreatorResolver, DocumentCreatorResolver>();
 builder.Services.AddScoped<IDocumentService, DocumentService>();
+
+// ---------- ЛР8: Flyweight — фабрика шаблонів слотів (кеш на весь час роботи API) ----------
+builder.Services.AddSingleton<ISlotTemplateFactory, SlotTemplateFactory>();
+builder.Services.AddScoped<IScheduleService, ScheduleService>();
 
 // ---------- AutoMapper ----------
 builder.Services.AddAutoMapper(typeof(MappingProfile));
