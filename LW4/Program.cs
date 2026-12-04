@@ -6,6 +6,7 @@ using FluentValidation.AspNetCore;
 using LW4.Data;
 using LW4.Documents;
 using LW4.Scheduling;
+using LW4.Observers;
 using LW4.Mapping;
 using LW4.Middleware;
 using LW4.Models;
@@ -71,6 +72,16 @@ builder.Services.AddScoped<IDocumentService, DocumentService>();
 // ---------- ЛР8: Flyweight — фабрика шаблонів слотів (кеш на весь час роботи API) ----------
 builder.Services.AddSingleton<ISlotTemplateFactory, SlotTemplateFactory>();
 builder.Services.AddScoped<IScheduleService, ScheduleService>();
+
+// ---------- ЛР9: Observer — спостерігачі за змінами записів на прийом ----------
+builder.Services.AddSingleton<INotificationOutbox, InMemoryNotificationOutbox>();
+builder.Services.AddSingleton<AuditLogObserver>();
+builder.Services.AddSingleton<ClinicStatisticsObserver>();
+builder.Services.AddSingleton<IAppointmentObserver, PatientNotificationObserver>();
+builder.Services.AddSingleton<IAppointmentObserver, DoctorNotificationObserver>();
+builder.Services.AddSingleton<IAppointmentObserver>(sp => sp.GetRequiredService<AuditLogObserver>());
+builder.Services.AddSingleton<IAppointmentObserver>(sp => sp.GetRequiredService<ClinicStatisticsObserver>());
+builder.Services.AddSingleton<IAppointmentEventPublisher, AppointmentEventPublisher>();
 
 // ---------- AutoMapper ----------
 builder.Services.AddAutoMapper(typeof(MappingProfile));
