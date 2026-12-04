@@ -2,6 +2,7 @@ using AutoMapper;
 using LW4.Dtos;
 using LW4.Exceptions;
 using LW4.Models;
+using LW4.Observers;
 using LW4.Repositories;
 using MongoDB.Driver;
 
@@ -63,19 +64,22 @@ public class AppointmentService : IAppointmentService
     private readonly IPatientRepository _patients;
     private readonly IDoctorSlotRepository _slots;
     private readonly IMapper _mapper;
+    private readonly IAppointmentEventPublisher? _events;   // ЛР9: Observer — видавець подій
 
     public AppointmentService(
         IAppointmentRepository appointments,
         IDoctorRepository doctors,
         IPatientRepository patients,
         IDoctorSlotRepository slots,
-        IMapper mapper)
+        IMapper mapper,
+        IAppointmentEventPublisher? events = null)
     {
         _appointments = appointments;
         _doctors = doctors;
         _patients = patients;
         _slots = slots;
         _mapper = mapper;
+        _events = events;
     }
 
     // ---------- CRUD ----------
@@ -171,6 +175,7 @@ public class AppointmentService : IAppointmentService
             throw new ConflictException($"Слот {start:dd.MM.yyyy HH:mm} щойно зайняв інший пацієнт.");
         }
 
+        await NotifyAsync(AppointmentEventType.Booked, appointment, doctor, patient);
         return _mapper.Map<AppointmentResponseDto>(appointment);
     }
 
@@ -221,6 +226,7 @@ public class AppointmentService : IAppointmentService
         appointment.TreatmentPlan = dto.TreatmentPlan.Trim();
         appointment.Status = AppointmentStatus.Completed;
         await _appointments.UpdateAsync(appointment.Id, appointment);
+        await NotifyAsync(AppointmentEventType.Completed, appointment);
 
         return _mapper.Map<AppointmentResponseDto>(appointment);
     }
@@ -241,6 +247,9 @@ public class AppointmentService : IAppointmentService
         await _appointments.UpdateAsync(appointment.Id, appointment);
         await _slots.ReleaseByAppointmentAsync(appointment.Id);
 
+        await NotifyAsync(appointment.Status == AppointmentStatus.Cancelled
+            ? AppointmentEventType.Cancelled
+            : AppointmentEventType.LateCancelled, appointment);
         return _mapper.Map<AppointmentResponseDto>(appointment);
     }
 
@@ -255,8 +264,27 @@ public class AppointmentService : IAppointmentService
 
         appointment.Status = AppointmentStatus.NoShow;
         await _appointments.UpdateAsync(appointment.Id, appointment);
+        await NotifyAsync(AppointmentEventType.NoShow, appointment);
 
         return _mapper.Map<AppointmentResponseDto>(appointment);
+    }
+
+    // ---------- ЛР9: Observer ----------
+
+    /// <summary>
+    /// Публікує подію для всіх спостерігачів. Сервіс не знає, хто підписаний (SMS, журнал, статистика…) —
+    /// він лише повідомляє видавця, що стан запису змінився.
+    /// </summary>
+    private async Task NotifyAsync(AppointmentEventType type, Appointment a, Doctor? doctor = null, Patient? patient = null)
+    {
+        if (_events is null) return;
+        doctor ??= await _doctors.GetByIdAsync(a.DoctorId);
+        patient ??= await _patients.GetByIdAsync(a.PatientId);
+        await _events.PublishAsync(new AppointmentEvent(
+            type, a.Id, a.StartTime,
+            a.DoctorId, doctor?.FullName ?? "—", a.Specialization,
+            a.PatientId, patient?.FullName ?? "—", patient?.Phone ?? "", patient?.Email ?? "",
+            a.BasePrice, a.PatientToPay, DateTime.Now));
     }
 
     // ---------- LW5: аналітика ----------
